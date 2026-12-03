@@ -3,32 +3,17 @@ INSERT INTO categories (category_name) VALUES
 ('Antibiotics'),
 ('Vitamins');
 
- INSERT INTO medicines (medicine_name, price, stock, expiry_date) VALUES
- ('Panadol',     3.50, 200, '2028-03-31'),
- ('Brufen',      5.00,   8, '2027-06-30'),
- ('Voltaren',    6.40,  35, '2027-09-30'),
- ('Augmentin',  14.75,  45, '2027-02-28'),
- ('Zithromax',  18.90,  12, '2027-08-31'),
- ('Amoxil',      7.40,  30, '2026-12-15'),
- ('Vitamin D3', 12.00, 100, '2028-06-30'),
- ('Redoxon',     7.90,  60, '2026-12-31'),
- ('Neurobion',   9.80,   5, '2027-10-31'),
- ('Claritine',   6.80,  80, '2028-02-29');
-
- INSERT INTO analgesics (medicine_id, category_id, is_nsaid) VALUES
- (1, 1, FALSE),
- (2, 1, TRUE),
- (3, 1, TRUE);
-
- INSERT INTO antibiotics (medicine_id, category_id, antibiotic_class) VALUES
- (4, 2, 'Penicillin'),
- (5, 2, 'Macrolide'),
- (6, 2, 'Penicillin');
-
- INSERT INTO vitamins (medicine_id, category_id, vitamin_type) VALUES
- (7, 3, 'Vitamin D'),
- (8, 3, 'Vitamin C'),
- (9, 3, 'Vitamin B');
+ INSERT INTO medicines (medicine_name, price, stock, expiry_date, category_id) VALUES
+ ('Panadol',     3.50, 200, '2028-03-31', 1),
+ ('Brufen',      5.00,   8, '2027-06-30', 1),
+ ('Voltaren',    6.40,  35, '2027-09-30', 1),
+ ('Augmentin',  14.75,  45, '2027-02-28', 2),
+ ('Zithromax',  18.90,  12, '2027-08-31', 2),
+ ('Amoxil',      7.40,  30, '2026-12-15', 2),
+ ('Vitamin D3', 12.00, 100, '2028-06-30', 3),
+ ('Redoxon',     7.90,  60, '2026-12-31', 3),
+ ('Neurobion',   9.80,   5, '2027-10-31', 3),
+ ('Claritine',   6.80,  80, '2028-02-29', NULL);
 
  INSERT INTO suppliers (supplier_name, phone) VALUES
  ('Mercury Pharma', '+961 1 482 300'),
