@@ -1,8 +1,16 @@
 --For Testing and running again :)
-DROP TABLE IF EXISTS orders, employees, customers,
+DROP TABLE IF EXISTS users, orders, employees, customers,
                      medicine_suppliers, suppliers,
-                     analgesics, antibiotics, vitamins,
                      medicines, categories CASCADE;
+
+-- Login accounts for the API (authentication)
+CREATE TABLE users (
+    id            SERIAL PRIMARY KEY,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL DEFAULT 'CUSTOMER'
+);
 
 CREATE TABLE categories (
     category_id   SERIAL PRIMARY KEY,
@@ -14,25 +22,8 @@ CREATE TABLE medicines (
     medicine_name VARCHAR(100)  NOT NULL UNIQUE,
     price         NUMERIC(10,2) NOT NULL CHECK (price > 0),
     stock         INTEGER       NOT NULL DEFAULT 0 CHECK (stock >= 0),
-    expiry_date   DATE          NOT NULL
-);
-
-CREATE TABLE analgesics (
-    medicine_id INTEGER PRIMARY KEY REFERENCES medicines(medicine_id) ON DELETE CASCADE,
-    category_id INTEGER NOT NULL    REFERENCES categories(category_id),
-    is_nsaid    BOOLEAN NOT NULL DEFAULT FALSE
-);
-
-CREATE TABLE antibiotics (
-    medicine_id      INTEGER PRIMARY KEY REFERENCES medicines(medicine_id) ON DELETE CASCADE,
-    category_id      INTEGER NOT NULL    REFERENCES categories(category_id),
-    antibiotic_class VARCHAR(30) NOT NULL
-);
-
-CREATE TABLE vitamins (
-    medicine_id  INTEGER PRIMARY KEY REFERENCES medicines(medicine_id) ON DELETE CASCADE,
-    category_id  INTEGER NOT NULL    REFERENCES categories(category_id),
-    vitamin_type VARCHAR(30) NOT NULL
+    expiry_date   DATE          NOT NULL,
+    category_id   INTEGER       REFERENCES categories(category_id) ON DELETE SET NULL
 );
 
 CREATE TABLE suppliers (
@@ -52,14 +43,16 @@ CREATE TABLE customers (
     full_name   VARCHAR(100) NOT NULL,
     phone       VARCHAR(20)  NOT NULL UNIQUE,
     email       VARCHAR(100) UNIQUE,
-    city        VARCHAR(50)
+    city        VARCHAR(50),
+    user_id     INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL  -- optional login account
 );
 
 CREATE TABLE employees (
     employee_id SERIAL PRIMARY KEY,
     full_name   VARCHAR(100)  NOT NULL,
     role        VARCHAR(20)   NOT NULL DEFAULT 'Cashier' CHECK (role IN ('Pharmacist', 'Cashier', 'Manager')),
-    salary      NUMERIC(10,2) NOT NULL CHECK (salary > 0)
+    salary      NUMERIC(10,2) NOT NULL CHECK (salary > 0),
+    user_id     INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL  -- optional login account
 );
 
 CREATE TABLE orders (
