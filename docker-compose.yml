@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mohannad
+      POSTGRES_PASSWORD: 12wqasxz
+      POSTGRES_DB: pharmacy_db
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/Schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/Data.sql:/docker-entrypoint-initdb.d/02_data.sql:ro
+      - ./database/init.sql:/docker-entrypoint-initdb.d/03_users.sql:ro
+volumes:
+  postgres_data:
