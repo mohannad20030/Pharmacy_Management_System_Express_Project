@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import authRoutes from './src/routes/auth';
 import usersRoutes from './src/routes/users';
+import categoriesRoutes from './src/routes/categories';
 import CookieParser from 'cookie-parser';
 import cors from 'cors';
 import { errorHandler, notFound } from './src/middleware/error_handler';
@@ -23,6 +24,7 @@ app.use(cors({
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/categories', categoriesRoutes);
 
 app.use(notFound);       // unknown URLs -> 404
 app.use(errorHandler);   // catches every error (must be last)
