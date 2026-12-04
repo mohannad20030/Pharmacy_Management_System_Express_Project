@@ -1,11 +1,11 @@
 import 'dotenv/config';
 import express from 'express';
-import authRoutes from './src/routes/auth';
-import usersRoutes from './src/routes/users';
-import categoriesRoutes from './src/routes/categories';
+import authRoutes from './routes/auth';
+import usersRoutes from './routes/users';
+import categoriesRoutes from './routes/categories';
 import CookieParser from 'cookie-parser';
 import cors from 'cors';
-import { errorHandler, notFound } from './src/middleware/error_handler';
+import { errorHandler, notFound } from './middleware/error_handler';
 
 const app = express();
 
