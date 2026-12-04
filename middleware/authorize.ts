@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { db } from '../config/database';
 import { UserRole } from '../enums/user_role';
 import { AppError } from './error_handler';
-import { idParamSchema } from '../validators/common_validator';
+import { idParamSchema } from '../dto/common_request';
 
 // Only lets ADMIN users continue (use after authenticate)
 export async function authorizeAdmin(req: Request, _res: Response, next: NextFunction) {
