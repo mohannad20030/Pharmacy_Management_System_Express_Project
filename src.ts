@@ -3,6 +3,7 @@ import express from 'express';
 import authRoutes from './routes/auth';
 import usersRoutes from './routes/users';
 import categoriesRoutes from './routes/categories';
+import medicinesRoutes from './routes/medicines';
 import CookieParser from 'cookie-parser';
 import cors from 'cors';
 import { errorHandler, notFound } from './middleware/error_handler';
@@ -14,17 +15,18 @@ if (!process.env.JWT_SECRET || !process.env.DATABASE_URL) {
 }
 
 app.use(express.json());          // turn JSON bodies into req.body
-app.use(CookieParser());          // turn the Cookie header into req.cookies
+app.use(CookieParser());          // turn the Cookie header into req.cookies (obj containing all cookies)
 
 // Frontend app
-app.use(cors({
-    origin: ['http://localhost:5173'],   // who is allowed
-    credentials: true                    // allow cookies too
+app.use(cors({ //letting your React app talk to the API
+    origin: ['http://localhost:5173'],   // the list of websites allowed to call my API
+    credentials: true                    // allow cookies to be sent without it there will be no session 
 }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/categories', categoriesRoutes);
+app.use('/api/medicines', medicinesRoutes);
 
 app.use(notFound);       // unknown URLs -> 404
 app.use(errorHandler);   // catches every error (must be last)
