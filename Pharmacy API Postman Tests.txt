@@ -1,187 +1,389 @@
 PHARMACY MANAGEMENT SYSTEM API - POSTMAN TESTS
-================================================
+==============================================
+All endpoints: auth, categories, medicines, orders, suppliers, customers,
+employees and users. Same order as postman/Pharmacy_API.postman_collection.json
 
 Base URL: http://localhost:3000
 
 SETUP (once)
 ------------
-1. Start fresh so the ids below match:
+1. Start fresh so the ids below match the data in Data.sql:
      docker compose down -v
      docker compose up -d
      npx tsx watch src.ts
 2. For every request with a body: Body -> raw -> JSON
-3. Postman keeps the login cookie automatically, so after logging in
-   you stay logged in for the next requests.
-4. Run the tests IN ORDER (some depend on earlier ones).
-
+3. Postman keeps the login cookie automatically for localhost:3000.
+4. Run the tests IN ORDER (later tests use ids created by earlier ones).
 
 1. AUTH
 -------
-#1  POST  /api/auth/register
+#1  POST    /api/auth/register
     Body: { "name": "Mohannad", "email": "mo@test.com", "password": "secret123" }
     Expected: 201 - user returned without password
 
-#2  POST  /api/auth/register
-    Body: same as #1
+#2  POST    /api/auth/register
+    Body: { "name": "Mohannad", "email": "mo@test.com", "password": "secret123" }
     Expected: 409 - "Email is already registered"
 
-#3  POST  /api/auth/register
+#3  POST    /api/auth/register
     Body: { "name": "M", "email": "nope", "password": "123" }
     Expected: 400 - "Validation failed", lists name, email, password
 
-#4  POST  /api/auth/login
+#4  POST    /api/auth/login
     Body: { "email": "mo@test.com", "password": "wrongpass" }
     Expected: 401 - "Invalid email or password"
 
-#5  POST  /api/auth/login
+#5  POST    /api/auth/login
     Body: { "email": "mo@test.com", "password": "secret123" }
     Expected: 200 - user returned, "session" cookie appears in the Cookies tab
 
-#6  GET   /api/auth/me
+#6  GET     /api/auth/me
     Expected: 200 - your user
 
 
-2. PROTECTED ROUTES AS A NORMAL USER
-------------------------------------
-#7  GET   /api/categories
+2. ACCESS CHECKS (new account = CUSTOMER role)
+----------------------------------------------
+#7  GET     /api/categories
     Expected: 200 - logged-in users can read
 
-#8  POST  /api/categories
+#8  POST    /api/categories
     Body: { "category_name": "Allergy" }
-    Expected: 403 - "Access denied" (not admin)
+    Expected: 403 - "Access denied" (a CUSTOMER can't create categories)
 
->>> NOW MAKE YOURSELF ADMIN (terminal), then run #5 (login) again:
+#9  GET     /api/suppliers
+    Expected: 403 - a CUSTOMER can't read suppliers (RBAC)
+
+#10 GET     /api/orders
+    Expected: 403 - a CUSTOMER can't read orders (RBAC)
+
+>>> NOW MAKE YOURSELF ADMIN (terminal). The new role works right away:
     docker compose exec db psql -U mohannad -d pharmacy_db -c "UPDATE users SET role='ADMIN' WHERE email='mo@test.com'"
-
 
 3. CATEGORIES (as admin)
 ------------------------
-#9  GET     /api/categories?page=1&limit=2
+#11 GET     /api/categories?page=1&limit=2
     Expected: 200 - 2 categories, pagination totalPages: 2
 
-#10 GET     /api/categories/2
+#12 GET     /api/categories/2
     Expected: 200 - Antibiotics
 
-#11 GET     /api/categories/99
+#13 GET     /api/categories/99
     Expected: 404 - "Category not found"
 
-#12 GET     /api/categories/abc
+#14 GET     /api/categories/abc
     Expected: 400 - "ID must be a number"
 
-#13 POST    /api/categories
+#15 POST    /api/categories
     Body: { "category_name": "Allergy" }
     Expected: 201 - "Category created.", category_id 4
 
-#14 POST    /api/categories
-    Body: same as #13
+#16 POST    /api/categories
+    Body: { "category_name": "Allergy" }
     Expected: 409 - "A record with this value already exists"
 
-#15 PUT     /api/categories/4
+#17 PUT     /api/categories/4
     Body: { "category_name": "Antihistamines" }
     Expected: 200 - "Category updated."
 
-#16 DELETE  /api/categories/4
+#18 DELETE  /api/categories/4
     Expected: 200 - "Category deleted."
 
-#17 DELETE  /api/categories/4
+#19 DELETE  /api/categories/4
     Expected: 404 - "Category not found" (already deleted)
 
 
 4. MEDICINES (as admin)
 -----------------------
-#18 GET     /api/medicines?page=2&limit=3
+#20 GET     /api/medicines?page=2&limit=3
     Expected: 200 - Augmentin, Zithromax, Amoxil, pagination totalPages: 4
 
-#19 GET     /api/medicines/1
+#21 GET     /api/medicines/1
     Expected: 200 - Panadol
 
-#20 POST    /api/medicines
+#22 POST    /api/medicines
     Body: { "medicine_name": "Aspirin", "price": 4.25, "stock": 50, "expiry_date": "2028-01-31", "category_id": 1 }
     Expected: 201 - "Medicine created.", medicine_id 11
 
-#21 POST    /api/medicines
+#23 POST    /api/medicines
     Body: { "medicine_name": "Zyrtec", "price": 8, "stock": 0, "expiry_date": "2028-05-31" }
     Expected: 201 - created without a category, medicine_id 12
 
-#22 POST    /api/medicines
+#24 POST    /api/medicines
     Body: { "medicine_name": "Panadol", "price": 3, "stock": 1, "expiry_date": "2028-01-31" }
     Expected: 409 - duplicate medicine name
 
-#23 POST    /api/medicines
+#25 POST    /api/medicines
     Body: { "medicine_name": "Test", "price": -5, "stock": 1, "expiry_date": "31-01-2028" }
     Expected: 400 - price and expiry_date errors
 
-#24 POST    /api/medicines
+#26 POST    /api/medicines
     Body: { "medicine_name": "Test", "price": 3, "stock": 1, "expiry_date": "2028-01-31", "category_id": 99 }
     Expected: 400 - "A referenced record does not exist"
 
-#25 PUT     /api/medicines/2
+#27 PUT     /api/medicines/2
     Body: { "medicine_name": "Brufen", "price": 9.99, "stock": 8, "expiry_date": "2027-06-30", "category_id": 1 }
     Expected: 200 - "Medicine updated.", price "9.99"
 
-#26 DELETE  /api/medicines/12
-    Expected: 200 - "Medicine deleted." (Zyrtec from #21)
+#28 DELETE  /api/medicines/12
+    Expected: 200 - "Medicine deleted." (Zyrtec from #23)
 
-#27 DELETE  /api/medicines/10
+#29 DELETE  /api/medicines/10
     Expected: 409 - "This record is used by other records and cannot be deleted" (Claritine has orders)
 
 
 5. ORDERS (as admin)
 --------------------
-#28 GET     /api/orders?page=1&limit=5
+#30 GET     /api/orders?page=1&limit=5
     Expected: 200 - 5 orders, pagination total: 12
 
-#29 GET     /api/orders/6
+#31 GET     /api/orders/6
     Expected: 200 - customer_id: null (walk-in customer)
 
-#30 POST    /api/orders
+#32 POST    /api/orders
     Body: { "customer_id": 1, "medicine_id": 1, "employee_id": 2, "quantity": 2, "order_date": "2026-12-05" }
     Expected: 201 - "Order created.", order_id 13
 
-#31 POST    /api/orders
+#33 POST    /api/orders
     Body: { "medicine_id": 3, "employee_id": 3, "quantity": 1, "order_date": "2026-12-05" }
     Expected: 201 - walk-in order (customer_id null), order_id 14
 
-#32 POST    /api/orders
+#34 POST    /api/orders
     Body: { "medicine_id": 1, "employee_id": 2, "quantity": 0, "order_date": "2026-12-05" }
     Expected: 400 - "quantity must be at least 1"
 
-#33 POST    /api/orders
+#35 POST    /api/orders
     Body: { "medicine_id": 99, "employee_id": 2, "quantity": 1, "order_date": "2026-12-05" }
     Expected: 400 - "A referenced record does not exist"
 
-#34 PUT     /api/orders/13
+#36 PUT     /api/orders/13
     Body: { "customer_id": 1, "medicine_id": 1, "employee_id": 2, "quantity": 5, "order_date": "2026-12-05" }
     Expected: 200 - "Order updated.", quantity 5
 
-#35 DELETE  /api/orders/14
+#37 DELETE  /api/orders/14
     Expected: 200 - "Order deleted."
 
-#36 DELETE  /api/orders/14
+#38 DELETE  /api/orders/14
     Expected: 404 - "Order not found" (already deleted)
 
 
-6. USERS AND LOGOUT
--------------------
-#37 GET   /api/users?page=1&limit=10
+6. SUPPLIERS (as admin)
+-----------------------
+Data.sql has 3 suppliers: 1 Mercury Pharma, 2 Pharmaline, 3 Benta Pharma
+
+#39 GET     /api/suppliers?page=1&limit=2
+    Expected: 200 - 2 suppliers, pagination { total: 3, page: 1, limit: 2, totalPages: 2 }
+
+#40 GET     /api/suppliers?page=2&limit=2
+    Expected: 200 - 1 supplier (Benta Pharma)
+
+#41 GET     /api/suppliers?page=0
+    Expected: 400 - "page must be at least 1"
+
+#42 GET     /api/suppliers/1
+    Expected: 200 - Mercury Pharma
+
+#43 GET     /api/suppliers/99
+    Expected: 404 - "Supplier not found"
+
+#44 GET     /api/suppliers/abc
+    Expected: 400 - "ID must be a number"
+
+#45 POST    /api/suppliers
+    Body: { "supplier_name": "Medco", "phone": "+961 1 700 800" }
+    Expected: 201 - "Supplier created.", supplier_id 4
+
+#46 POST    /api/suppliers
+    Body: { "supplier_name": "Medco", "phone": "+961 1 999 999" }
+    Expected: 409 - duplicate supplier_name
+
+#47 POST    /api/suppliers
+    Body: { "supplier_name": "Other Pharma", "phone": "+961 1 700 800" }
+    Expected: 409 - duplicate phone
+
+#48 POST    /api/suppliers
+    Body: { "supplier_name": "A" }
+    Expected: 400 - supplier_name too short, phone required
+
+#49 POST    /api/suppliers
+    Body: {}
+    Expected: 400 - supplier_name and phone required
+
+#50 PUT     /api/suppliers/4
+    Body: { "supplier_name": "Medco Lebanon", "phone": "+961 1 700 801" }
+    Expected: 200 - "Supplier updated.", new name and phone
+
+#51 PUT     /api/suppliers/99
+    Body: { "supplier_name": "Nobody", "phone": "+961 1 111 111" }
+    Expected: 404 - "Supplier not found"
+
+#52 DELETE  /api/suppliers/4
+    Expected: 200 - "Supplier deleted."
+
+#53 DELETE  /api/suppliers/4
+    Expected: 404 - already deleted
+
+#54 DELETE  /api/suppliers/3
+    Expected: 200 - Benta Pharma deleted; its rows in medicine_suppliers are
+    removed automatically (ON DELETE CASCADE)
+
+
+7. CUSTOMERS (as admin)
+-----------------------
+Data.sql has 6 customers (1 Ahmad Hijazi ... 6 Nour Haidar).
+email and city are OPTIONAL.
+
+#55 GET     /api/customers?page=1&limit=4
+    Expected: 200 - 4 customers, pagination { total: 6, page: 1, limit: 4, totalPages: 2 }
+
+#56 GET     /api/customers/3
+    Expected: 200 - Omar Fakhoury, email: null
+
+#57 GET     /api/customers/99
+    Expected: 404 - "Customer not found"
+
+#58 POST    /api/customers
+    Body: { "full_name": "Rami Saad", "phone": "+961 70 999 000", "email": "rami@gmail.com", "city": "Saida" }
+    Expected: 201 - "Customer created.", customer_id 7
+
+#59 POST    /api/customers
+    Body: { "full_name": "Walk In", "phone": "+961 70 999 111" }
+    Expected: 201 - created with email, city, user_id = null (customer_id 8)
+
+#60 POST    /api/customers
+    Body: { "full_name": "Copy Phone", "phone": "+961 70 999 000" }
+    Expected: 409 - duplicate phone
+
+#61 POST    /api/customers
+    Body: { "full_name": "Copy Email", "phone": "+961 70 999 222", "email": "rami@gmail.com" }
+    Expected: 409 - duplicate email
+
+#62 POST    /api/customers
+    Body: { "full_name": "Bad Email", "phone": "+961 70 999 333", "email": "not-an-email" }
+    Expected: 400 - email format invalid
+
+#63 POST    /api/customers
+    Body: { "full_name": "Long City", "phone": "+961 70 999 444", "city": "This city name is far too long to fit in fifty characters" }
+    Expected: 400 - city cannot be longer than 50 characters
+
+#64 PUT     /api/customers/7
+    Body: { "full_name": "Rami Saad", "phone": "+961 70 112 233" }
+    Expected: 409 - that phone already belongs to customer 1 (Ahmad Hijazi)
+
+#65 GET     /api/customers?limit=500
+    Expected: 400 - "limit cannot be more than 100"
+
+#66 PUT     /api/customers/7
+    Body: { "full_name": "Rami Saad", "phone": "+961 70 999 000", "email": "rami.saad@gmail.com", "city": "Abra" }
+    Expected: 200 - "Customer updated.", new email and city
+
+#67 PUT     /api/customers/99
+    Body: { "full_name": "Nobody", "phone": "+961 70 000 000" }
+    Expected: 404 - "Customer not found"
+
+#68 DELETE  /api/customers/8
+    Expected: 200 - "Customer deleted."
+
+#69 DELETE  /api/customers/2
+    Expected: 200 - Layla Nasser deleted. She had orders (4 and 5): they are
+    KEPT, and their customer_id becomes NULL (ON DELETE SET NULL).
+    Check with: GET /api/orders/4  ->  customer_id: null
+
+#70 GET     /api/orders/4
+    Expected: 200 - customer_id: null (Layla was deleted above, her order is kept)
+
+
+8. EMPLOYEES (as admin)
+-----------------------
+Data.sql has 3 employees: 1 Mohannad Kaddoura (Manager),
+2 Rasha Itani (Pharmacist), 3 Dana Bsat (Cashier).
+role must be 'Pharmacist', 'Cashier' or 'Manager' (default 'Cashier'). salary must be > 0.
+
+#71 GET     /api/employees?page=1&limit=2
+    Expected: 200 - 2 employees, pagination { total: 3, page: 1, limit: 2, totalPages: 2 }
+
+#72 GET     /api/employees/2
+    Expected: 200 - Rasha Itani, Pharmacist
+
+#73 GET     /api/employees/99
+    Expected: 404 - "Employee not found"
+
+#74 POST    /api/employees
+    Body: { "full_name": "Ali Hamdan", "role": "Pharmacist", "salary": 1100 }
+    Expected: 201 - "Employee created.", employee_id 4
+
+#75 POST    /api/employees
+    Body: { "full_name": "Sami Khoury", "salary": 700 }
+    Expected: 201 - role not sent, so it defaults to 'Cashier' (employee_id 5)
+
+#76 POST    /api/employees
+    Body: { "full_name": "Bad Role", "role": "Doctor", "salary": 900 }
+    Expected: 400 - role must be Pharmacist, Cashier or Manager
+
+#77 POST    /api/employees
+    Body: { "full_name": "No Pay", "role": "Cashier", "salary": 0 }
+    Expected: 400 - salary must be greater than 0
+
+#78 POST    /api/employees
+    Body: { "full_name": "Text Pay", "role": "Cashier", "salary": "a lot" }
+    Expected: 400 - salary must be a number
+
+#79 POST    /api/employees
+    Body: { "full_name": "A", "role": "Cashier", "salary": 600 }
+    Expected: 400 - full_name must be at least 2 characters
+
+#80 POST    /api/employees
+    Body: { "full_name": "Lina Haddad", "role": "Manager", "salary": 1600 }
+    Expected: 201 - "Employee created." (employee_id 6)
+
+#81 PUT     /api/employees/4
+    Body: { "full_name": "Ali Hamdan", "role": "Manager", "salary": 1400 }
+    Expected: 200 - "Employee updated.", role Manager, salary "1400.00"
+
+#82 PUT     /api/employees/99
+    Body: { "full_name": "Nobody", "role": "Cashier", "salary": 500 }
+    Expected: 404 - "Employee not found"
+
+#83 DELETE  /api/employees/4
+    Expected: 200 - "Employee deleted." (Ali has no orders)
+
+#84 DELETE  /api/employees/2
+    Expected: 409 - "This record is used by other records and cannot be deleted"
+    (Rasha has orders, and orders.employee_id has no ON DELETE rule)
+
+
+9. USERS, ERRORS AND LOGOUT
+---------------------------
+#85 GET     /api/users?page=1&limit=10
     Expected: 200 - users list (admin only)
 
-#38 GET   /api/nothing
+#86 GET     /api/nothing
     Expected: 404 - "Route GET /api/nothing not found"
 
-#39 POST  /api/auth/logout
+#87 POST    /api/auth/logout
     Expected: 200 - "Logged out.", session cookie removed
 
-#40 GET   /api/auth/me
+#88 GET     /api/auth/me
     Expected: 401 - "Please log in"
 
+#89 GET     /api/customers
+    Expected: 401 - "Please log in" (logged out)
 
-STATUS CODES USED
------------------
+
+NOTES
+-----
+- NUMERIC columns (price, salary) come back as text, e.g. "3.50". That's normal.
+- 400 "A referenced record does not exist" and 409 duplicate / "used by other
+  records" come from the error handler automatically.
+- Roles (RBAC): a new account is CUSTOMER. Every endpoint lists its allowed
+  roles on the Swagger page: http://localhost:3000/api-docs
+- After all tests, reset with: docker compose down -v ; docker compose up -d
+
+STATUS CODES
+------------
 200  OK (read, update, delete worked)
 201  Created (new record)
 400  Bad request (validation failed, or a referenced id doesn't exist)
 401  Not logged in / wrong credentials / session expired
-403  Logged in, but not allowed (not admin)
+403  Logged in, but your role doesn't have this permission
 404  Not found (no record with that id, or unknown URL)
 409  Conflict (duplicate value, or record still used by others)
