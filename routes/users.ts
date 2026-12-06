@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
-import { authorizeAdmin, authorizeUserAccess } from '../middleware/authorize';
+import { authorize, authorizeUserAccess } from '../middleware/authorize';
 import { AppError } from '../middleware/error_handler';
 import { idParamSchema, paginationSchema } from '../dto/common_request';
 
 const router = Router();
 
-// GET /api/users?page=1&limit=10  (admin only)
-router.get('/', authenticate, authorizeAdmin, async (req, res) => {
+// GET /api/users?page=1&limit=10  (users:read, ADMIN only)
+router.get('/', authenticate, authorize('users:read'), async (req, res) => {
     const { page, limit } = paginationSchema.parse(req.query);
     const offset = (page - 1) * limit;
 

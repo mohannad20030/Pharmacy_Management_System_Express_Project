@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
-import { authorizeAdmin } from '../middleware/authorize';
+import { authorize } from '../middleware/authorize';
 import { AppError } from '../middleware/error_handler';
 import { idParamSchema, paginationSchema } from '../dto/common_request';
 import { supplierSchema } from '../dto/supplier_request';
@@ -9,7 +9,7 @@ import { supplierSchema } from '../dto/supplier_request';
 const router = Router();
 
 // Show suppliers, 10 at a time by default.
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, authorize('suppliers:read'), async (req, res) => {
     const { page, limit } = paginationSchema.parse(req.query);
     const offset = (page - 1) * limit;
 
@@ -28,7 +28,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Find one supplier by its ID.
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorize('suppliers:read'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const supplierResult = await db.query(
         'SELECT supplier_id, supplier_name, phone FROM suppliers WHERE supplier_id = $1',
@@ -43,8 +43,8 @@ router.get('/:id', authenticate, async (req, res) => {
     res.json({ success: true, data: supplier });
 });
 
-// Add a supplier. Only admins can make changes.
-router.post('/', authenticate, authorizeAdmin, async (req, res) => {
+// Add a supplier.
+router.post('/', authenticate, authorize('suppliers:create'), async (req, res) => {
     const { supplier_name, phone } = supplierSchema.parse(req.body ?? {});
     const newSupplier = await db.query(
         'INSERT INTO suppliers (supplier_name, phone) VALUES ($1, $2) RETURNING supplier_id, supplier_name, phone',
@@ -55,7 +55,7 @@ router.post('/', authenticate, authorizeAdmin, async (req, res) => {
 });
 
 // Replace a supplier's name and phone number.
-router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.put('/:id', authenticate, authorize('suppliers:update'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const { supplier_name, phone } = supplierSchema.parse(req.body ?? {});
     const updatedSupplier = await db.query(
@@ -72,7 +72,7 @@ router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
 });
 
 // Remove a supplier by its ID.
-router.delete('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.delete('/:id', authenticate, authorize('suppliers:delete'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const deletedSupplier = await db.query(
         'DELETE FROM suppliers WHERE supplier_id = $1 RETURNING supplier_id',

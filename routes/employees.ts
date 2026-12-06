@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
-import { authorizeAdmin } from '../middleware/authorize';
+import { authorize } from '../middleware/authorize';
 import { AppError } from '../middleware/error_handler';
 import { idParamSchema, paginationSchema } from '../dto/common_request';
 import { employeeSchema } from '../dto/employee_request';
@@ -9,7 +9,7 @@ import { employeeSchema } from '../dto/employee_request';
 const router = Router();
 
 // Show employees, 10 at a time by default.
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, authorize('employees:read'), async (req, res) => {
     const { page, limit } = paginationSchema.parse(req.query);
     const offset = (page - 1) * limit;
 
@@ -28,7 +28,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Find one employee by their ID.
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorize('employees:read'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const employeeResult = await db.query(
         'SELECT employee_id, full_name, role, salary FROM employees WHERE employee_id = $1',
@@ -43,8 +43,8 @@ router.get('/:id', authenticate, async (req, res) => {
     res.json({ success: true, data: employee });
 });
 
-// Add an employee. Only admins can make changes.
-router.post('/', authenticate, authorizeAdmin, async (req, res) => {
+// Add an employee.
+router.post('/', authenticate, authorize('employees:create'), async (req, res) => {
     const { full_name, role, salary } = employeeSchema.parse(req.body ?? {});
     const newEmployee = await db.query(
         'INSERT INTO employees (full_name, role, salary) VALUES ($1, $2, $3) RETURNING employee_id, full_name, role, salary',
@@ -55,7 +55,7 @@ router.post('/', authenticate, authorizeAdmin, async (req, res) => {
 });
 
 // Update an employee's name, role, and salary.
-router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.put('/:id', authenticate, authorize('employees:update'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const { full_name, role, salary } = employeeSchema.parse(req.body ?? {});
     const updatedEmployee = await db.query(
@@ -72,7 +72,7 @@ router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
 });
 
 // Remove an employee by their ID.
-router.delete('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.delete('/:id', authenticate, authorize('employees:delete'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const deletedEmployee = await db.query(
         'DELETE FROM employees WHERE employee_id = $1 RETURNING employee_id',

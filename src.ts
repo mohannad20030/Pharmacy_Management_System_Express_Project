@@ -11,6 +11,8 @@ import ordersRoutes from './routes/orders';
 import CookieParser from 'cookie-parser';
 import cors from 'cors';
 import { errorHandler, notFound } from './middleware/error_handler';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerDocument } from './docs/swagger';
 
 const app = express();
 
@@ -25,6 +27,11 @@ app.use(CookieParser());          // turn the Cookie header into req.cookies (ob
 app.use(cors({ //letting your React app talk to the API
     origin: ['http://localhost:5173'],   // the list of websites allowed to call my API
     credentials: true                    // allow cookies to be sent without it there will be no session 
+}));
+
+// API documentation page: http://localhost:3000/api-docs
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, {
+    customCss: '.swagger-ui .auth-wrapper { display: none }',   // hide the Authorize button (login uses the cookie)
 }));
 
 app.use('/api/auth', authRoutes);
