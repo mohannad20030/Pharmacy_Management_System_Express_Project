@@ -4,13 +4,15 @@ import jwt from 'jsonwebtoken';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
 import { AppError } from '../middleware/error_handler';
-import { registerSchema, loginSchema } from '../validators/auth_validator';
+import { registerSchema } from '../dto/register_request';
+import { loginSchema } from '../dto/login_request';
 
 const router = Router();
 
 // How long a login lasts, read from .env (e.g. 15m, 1h, 1d). Falls back to 15 minutes.
 const TOKEN_EXPIRES_IN = (process.env.JWT_EXPIRES_IN ?? '15m') as jwt.SignOptions['expiresIn'];
 
+// Settings for the "session" cookie that holds the JWT
 const COOKIE_OPTIONS = {
     httpOnly: true,                                  // JavaScript in the browser can't read it
     secure: process.env.NODE_ENV === 'production',   // HTTPS only in production (so Postman works on http://localhost)
@@ -59,6 +61,8 @@ router.post('/login', async (req, res) => {
     // make the cookie expire at the same moment as the token
     const { exp } = jwt.decode(token) as { exp: number };
     res.cookie('session', token, { ...COOKIE_OPTIONS, maxAge: exp * 1000 - Date.now() });
+
+    // never send password_hash back
     res.json({ success: true, data: { id: user.id, name: user.name, email: user.email, role: user.role } });
 });
 
