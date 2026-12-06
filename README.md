@@ -75,7 +75,9 @@ Pharmacy_DB_Backend/
 ├── 🛣️ routes/                # one file per resource (auth, users, medicines, ...)
 ├── 📚 docs/
 │   └── swagger.ts            # OpenAPI description for /api-docs
-├── 📮 postman/               # Postman collection
+├── 📮 postman/               # Postman collection (sample requests with tests)
+├── 🗺️ ERD Pharmacy DBMS.png  # database diagram
+├── 🧪 Pharmacy API Postman Tests.txt  # full list of manual tests
 ├── 🐳 docker-compose.yml
 ├── 🔒 .env.example
 └── 📦 package.json
@@ -147,7 +149,11 @@ docker compose exec db psql -U mohannad -d pharmacy_db -c "\dt"
 | `employees` | staff with a role and salary, optionally linked to a user account |
 | `orders` | sales: customer (optional), medicine, employee, quantity, date |
 
-🗺️ **ERD:** [view the diagram on drawDB](https://www.drawdb.app/editor/diagrams/3269dd9c-0446-4d66-bc6b-daeaca7bcbc8)
+### 🗺️ ERD
+
+![ERD](ERD%20Pharmacy%20DBMS.png)
+
+You can also [view the diagram on drawDB](https://www.drawdb.app/editor/diagrams/3269dd9c-0446-4d66-bc6b-daeaca7bcbc8)
 
 ### 🔄 Reset the database
 Deletes all data and reloads the schema and sample data:
@@ -379,14 +385,34 @@ Database errors are translated automatically, for example:
 
 ## 🧪 Testing
 
-- 📮 **Postman**: import `postman/Pharmacy_API.postman_collection.json`. Postman keeps the login cookie automatically for `localhost:3000`.
-- 📚 **Swagger**: use **Try it out** at http://localhost:3000/api-docs.
+### 📮 Postman collection
+The file `postman/Pharmacy_API.postman_collection.json` has **27 sample requests with 34 automatic checks**: auth and access checks, then get all / create / delete for every table.
+
+1. Start the database and the server:
+   ```bash
+   docker compose up -d
+   npx tsx watch src.ts
+   ```
+2. In Postman, press **Ctrl+O** (Import) and choose the collection file.
+3. **First time only:** open folder **2. Login as admin**, send **Register the admin account**, then make that account an ADMIN:
+   ```bash
+   docker compose exec db psql -U mohannad -d pharmacy_db -c "UPDATE users SET role='ADMIN' WHERE email='mo@test.com'"
+   ```
+4. Click the collection → **Run** → **Start run**. All checks should pass ✅
+
+Each table folder creates a record and deletes it again, so the collection can be run many times. Postman keeps the login cookie automatically.
+
+### 📝 Manual tests
+`Pharmacy API Postman Tests.txt` lists every endpoint with the body to send and the expected result (89 tests), including error and permission cases.
+
+### 📚 Swagger
+Use **Try it out** at http://localhost:3000/api-docs.
 
 💡 Start each test session from a clean database:
 ```bash
 docker compose down -v
 docker compose up -d
-npx tsx watch src.ts
+npx tsx src.ts
 ```
 
 ---
@@ -396,7 +422,7 @@ npx tsx watch src.ts
 | Member | Main contributions |
 |---|---|
 | **Mohannad Kaddoura** | database, auth, categories, medicines, orders, Swagger, RBAC |
-| **Hassan** | ERD, suppliers, customers, employees |
+| **Hassan Abo Naaj** | ERD, suppliers, customers, employees |
 
 ---
 
