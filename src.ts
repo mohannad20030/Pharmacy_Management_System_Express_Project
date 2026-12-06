@@ -3,6 +3,9 @@ import express from 'express';
 import authRoutes from './routes/auth';
 import usersRoutes from './routes/users';
 import categoriesRoutes from './routes/categories';
+import suppliersRoutes from './routes/suppliers';
+import customersRoutes from './routes/customers';
+import employeesRoutes from './routes/employees';
 import CookieParser from 'cookie-parser';
 import cors from 'cors';
 import { errorHandler, notFound } from './middleware/error_handler';
@@ -25,6 +28,9 @@ app.use(cors({
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/categories', categoriesRoutes);
+app.use('/api/suppliers', suppliersRoutes);
+app.use('/api/customers', customersRoutes);
+app.use('/api/employees', employeesRoutes);
 
 app.use(notFound);       // unknown URLs -> 404
 app.use(errorHandler);   // catches every error (must be last)
