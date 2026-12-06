@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
-import { authorizeAdmin } from '../middleware/authorize';
+import { authorize } from '../middleware/authorize';
 import { AppError } from '../middleware/error_handler';
 import { idParamSchema, paginationSchema } from '../dto/common_request';
 import { medicineSchema } from '../dto/medicine_request';
 
 const router = Router();
 
-// GET /api/medicines?page=1&limit=10  (any logged-in user)
-router.get('/', authenticate, async (req, res) => {
+// GET /api/medicines?page=1&limit=10
+router.get('/', authenticate, authorize('medicines:read'), async (req, res) => {
     const { page, limit } = paginationSchema.parse(req.query);
     const offset = (page - 1) * limit; //skips
 
@@ -27,8 +27,8 @@ router.get('/', authenticate, async (req, res) => {
     });
 });
 
-// GET /api/medicines/:id  (any logged-in user)
-router.get('/:id', authenticate, async (req, res) => {
+// GET /api/medicines/:id
+router.get('/:id', authenticate, authorize('medicines:read'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
 
     const result = await db.query(
@@ -42,8 +42,8 @@ router.get('/:id', authenticate, async (req, res) => {
     res.json({ success: true, data: result.rows[0] });
 });
 
-// POST /api/medicines  (admins only)
-router.post('/', authenticate, authorizeAdmin, async (req, res) => {
+// POST /api/medicines
+router.post('/', authenticate, authorize('medicines:create'), async (req, res) => {
     const { medicine_name, price, stock, expiry_date, category_id } = medicineSchema.parse(req.body ?? {});
 
     // a duplicate name becomes 409, a category_id that doesn't exist becomes 400 (error handler)
@@ -57,8 +57,8 @@ router.post('/', authenticate, authorizeAdmin, async (req, res) => {
     res.status(201).json({ success: true, message: 'Medicine created.', data: result.rows[0] });
 });
 
-// PUT /api/medicines/:id  (admins only)
-router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
+// PUT /api/medicines/:id
+router.put('/:id', authenticate, authorize('medicines:update'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const { medicine_name, price, stock, expiry_date, category_id } = medicineSchema.parse(req.body ?? {});
 
@@ -76,8 +76,8 @@ router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
     res.json({ success: true, message: 'Medicine updated.', data: result.rows[0] });
 });
 
-// DELETE /api/medicines/:id  (admins only)
-router.delete('/:id', authenticate, authorizeAdmin, async (req, res) => {
+// DELETE /api/medicines/:id
+router.delete('/:id', authenticate, authorize('medicines:delete'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
 
     const result = await db.query(

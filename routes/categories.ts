@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
-import { authorizeAdmin } from '../middleware/authorize';
+import { authorize } from '../middleware/authorize';
 import { AppError } from '../middleware/error_handler';
 import { idParamSchema, paginationSchema } from '../dto/common_request';
 import { categorySchema } from '../dto/category_request';
 
 const router = Router();
 
-// GET /api/categories?page=1&limit=10  (any logged-in user)
-router.get('/', authenticate, async (req, res) => {
+// GET /api/categories?page=1&limit=10
+router.get('/', authenticate, authorize('categories:read'), async (req, res) => {
     const { page, limit } = paginationSchema.parse(req.query);
     const offset = (page - 1) * limit;
 
@@ -27,8 +27,8 @@ router.get('/', authenticate, async (req, res) => {
     });
 });
 
-// GET /api/categories/:id  (any logged-in user)
-router.get('/:id', authenticate, async (req, res) => {
+// GET /api/categories/:id
+router.get('/:id', authenticate, authorize('categories:read'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
 
     const result = await db.query(
@@ -42,8 +42,8 @@ router.get('/:id', authenticate, async (req, res) => {
     res.json({ success: true, data: result.rows[0] });
 });
 
-// POST /api/categories  (admins only)
-router.post('/', authenticate, authorizeAdmin, async (req, res) => {
+// POST /api/categories
+router.post('/', authenticate, authorize('categories:create'), async (req, res) => {
     const { category_name } = categorySchema.parse(req.body ?? {});
 
     // a duplicate name becomes 409 in the error handler
@@ -55,8 +55,8 @@ router.post('/', authenticate, authorizeAdmin, async (req, res) => {
     res.status(201).json({ success: true, message: 'Category created.', data: result.rows[0] });
 });
 
-// PUT /api/categories/:id  (admins only)
-router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
+// PUT /api/categories/:id
+router.put('/:id', authenticate, authorize('categories:update'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const { category_name } = categorySchema.parse(req.body ?? {});
 
@@ -71,9 +71,9 @@ router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
     res.json({ success: true, message: 'Category updated.', data: result.rows[0] });
 });
 
-// DELETE /api/categories/:id  (admins only)
+// DELETE /api/categories/:id
 // (medicines in this category keep existing, their category_id becomes NULL)
-router.delete('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.delete('/:id', authenticate, authorize('categories:delete'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
 
     const result = await db.query(

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
-import { authorizeAdmin } from '../middleware/authorize';
+import { authorize } from '../middleware/authorize';
 import { AppError } from '../middleware/error_handler';
 import { idParamSchema, paginationSchema } from '../dto/common_request';
 import { customerSchema } from '../dto/customer_request';
@@ -9,7 +9,7 @@ import { customerSchema } from '../dto/customer_request';
 const router = Router();
 
 // Show customers, 10 at a time by default.
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, authorize('customers:read'), async (req, res) => {
     const { page, limit } = paginationSchema.parse(req.query);
     const offset = (page - 1) * limit;
 
@@ -28,7 +28,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Find one customer by their ID.
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorize('customers:read'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const customerResult = await db.query(
         'SELECT customer_id, full_name, phone, email, city FROM customers WHERE customer_id = $1',
@@ -44,7 +44,7 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // Add a customer. Email and city are optional.
-router.post('/', authenticate, authorizeAdmin, async (req, res) => {
+router.post('/', authenticate, authorize('customers:create'), async (req, res) => {
     const { full_name, phone, email, city } = customerSchema.parse(req.body ?? {});
     const newCustomer = await db.query(
         'INSERT INTO customers (full_name, phone, email, city) VALUES ($1, $2, $3, $4) RETURNING customer_id, full_name, phone, email, city',
@@ -55,7 +55,7 @@ router.post('/', authenticate, authorizeAdmin, async (req, res) => {
 });
 
 // Update all customer details.
-router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.put('/:id', authenticate, authorize('customers:update'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const { full_name, phone, email, city } = customerSchema.parse(req.body ?? {});
     const updatedCustomer = await db.query(
@@ -72,7 +72,7 @@ router.put('/:id', authenticate, authorizeAdmin, async (req, res) => {
 });
 
 // Remove a customer by their ID.
-router.delete('/:id', authenticate, authorizeAdmin, async (req, res) => {
+router.delete('/:id', authenticate, authorize('customers:delete'), async (req, res) => {
     const { id } = idParamSchema.parse(req.params);
     const deletedCustomer = await db.query(
         'DELETE FROM customers WHERE customer_id = $1 RETURNING customer_id',

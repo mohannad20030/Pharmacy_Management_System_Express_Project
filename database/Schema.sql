@@ -10,6 +10,7 @@ CREATE TABLE users (
     email         TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'CUSTOMER'
+                  CHECK (role IN ('ADMIN', 'MANAGER', 'PHARMACIST', 'CASHIER', 'CUSTOMER'))
 );
 
 CREATE TABLE categories (
