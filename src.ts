@@ -3,6 +3,9 @@ import express from 'express';
 import authRoutes from './routes/auth';
 import usersRoutes from './routes/users';
 import categoriesRoutes from './routes/categories';
+import suppliersRoutes from './routes/suppliers';
+import customersRoutes from './routes/customers';
+import employeesRoutes from './routes/employees';
 import medicinesRoutes from './routes/medicines';
 import ordersRoutes from './routes/orders';
 import CookieParser from 'cookie-parser';
@@ -27,6 +30,9 @@ app.use(cors({ //letting your React app talk to the API
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/categories', categoriesRoutes);
+app.use('/api/suppliers', suppliersRoutes);
+app.use('/api/customers', customersRoutes);
+app.use('/api/employees', employeesRoutes);
 app.use('/api/medicines', medicinesRoutes);
 app.use('/api/orders', ordersRoutes);
 
