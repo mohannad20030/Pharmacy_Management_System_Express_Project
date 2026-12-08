@@ -1,0 +1,197 @@
+.dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+
+.dialog::backdrop {
+  background: rgb(10 35 33 / 0.42);
+  backdrop-filter: blur(1.5px);
+  animation: fade-in var(--duration-base) var(--ease-out);
+}
+
+.surface {
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+/* ---------- Centered modal ---------- */
+.modal {
+  margin: auto;
+  width: min(var(--dialog-w, 520px), calc(100vw - 32px));
+}
+
+.modal .surface {
+  max-height: min(760px, calc(100dvh - 48px));
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  animation: rise-in var(--duration-slow) var(--ease-out);
+}
+
+/* ---------- Side drawers ---------- */
+.right,
+.left {
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(var(--dialog-w, 440px), 100vw);
+  inset-block: 0;
+}
+
+.right {
+  margin-left: auto;
+}
+
+.right .surface,
+.left .surface {
+  height: 100%;
+}
+
+.right .surface {
+  border-left: 1px solid var(--color-border);
+  animation: slide-in-right var(--duration-slow) var(--ease-out);
+}
+
+.left .surface {
+  animation: slide-in-left var(--duration-slow) var(--ease-out);
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ---------- Parts ---------- */
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.description {
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+  line-height: var(--leading-snug);
+}
+
+.close {
+  margin: -6px -8px 0 0;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5) var(--space-6);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+.handle {
+  display: none;
+}
+
+/* ---------- Phones: every dialog becomes a bottom sheet ---------- */
+@media (max-width: 767px) {
+  .modal,
+  .right {
+    margin: auto 0 0;
+    width: 100vw;
+    height: auto;
+    max-height: none;
+    inset-block: auto 0;
+  }
+
+  .modal .surface,
+  .right .surface {
+    max-height: calc(100dvh - 24px);
+    height: auto;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border: 0;
+    animation: slide-up var(--duration-slow) var(--ease-out);
+  }
+
+  .handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: var(--space-2) auto 0;
+    border-radius: var(--radius-full);
+    background: var(--stone-300);
+    flex-shrink: 0;
+  }
+
+  .header {
+    padding: var(--space-3) var(--space-4) var(--space-3);
+  }
+
+  .body {
+    padding: var(--space-4);
+  }
+
+  .footer {
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  .footer > * {
+    flex: 1;
+  }
+}

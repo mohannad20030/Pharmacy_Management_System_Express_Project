@@ -1,0 +1,12 @@
+.spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid var(--brand-100);
+  border-top-color: var(--brand-600);
+  animation: spin 0.7s linear infinite;
+}
+
+.inverse {
+  border-color: rgb(255 255 255 / 0.3);
+  border-top-color: #fff;
+}
