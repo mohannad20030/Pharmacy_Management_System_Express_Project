@@ -59,7 +59,9 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
         details = err.detail;
         switch (err.code) {
             case '23505': // unique_violation
-                status = 409; message = 'A record with this value already exists'; break;
+                status = 409; 
+                message = 'A record with this value already exists'; 
+                break;
             case '23503': // foreign_key_violation
                 if (err.detail?.includes('is still referenced')) {
                     status = 409; message = 'This record is used by other records and cannot be deleted';

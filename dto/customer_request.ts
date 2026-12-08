@@ -14,5 +14,6 @@ export const customerSchema = z.object({
         z.string().trim().email('Email format is invalid').max(100, 'Email cannot be longer than 100 characters'),
         z.literal(''),
     ]).nullable().optional().transform((email) => email === '' ? null : email),
+    
     city: z.string().trim().max(50, 'City cannot be longer than 50 characters').nullable().optional(),
 });
