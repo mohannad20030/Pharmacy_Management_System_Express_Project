@@ -35,6 +35,23 @@ const pageParams = [
     { name: 'limit', in: 'query', description: 'Records per page', schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 } },
 ];
 
+// ?search=, filters, ?sort= and ?order= on a "GET all" (they match the xxxQuerySchema in dto/)
+const query = (name: string, description: string, schema: object) => ({ name, in: 'query', description, schema });
+const yesNo = (name: string, description: string) => query(name, description, { type: 'string', enum: ['true', 'false'] });
+const idQuery = (name: string, description: string) => query(name, description, { type: 'integer', minimum: 1 });
+const dateQuery = (name: string, description: string) => query(name, description, { type: 'string', format: 'date', example: '2026-12-01' });
+const numberQuery = (name: string, description: string) => query(name, description, { type: 'number', minimum: 0 });
+
+function listParams(searchIn: string, filters: object[], sortColumns: string[]) {
+    return [
+        ...pageParams,
+        query('search', `Text to look for in ${searchIn} (part of the word, upper or lower case)`, { type: 'string' }),
+        ...filters,
+        query('sort', 'Column to sort by', { type: 'string', enum: sortColumns, default: sortColumns[0] }),
+        query('order', 'Sort direction', { type: 'string', enum: ['asc', 'desc'], default: 'asc' }),
+    ];
+}
+
 // every protected endpoint needs the "session" cookie from login
 const loggedIn = [{ cookieAuth: [] }];
 
@@ -47,8 +64,9 @@ function crud(options: {
     input: string;           // schema of the POST/PUT body, e.g. 'MedicineInput'
     badReference?: string;   // when a POST/PUT can point to an id that doesn't exist
     deleteNote?: string;     // what happens to related records on DELETE
+    listQuery: object[];     // page, limit, search, filters and sort for the "GET all"
 }) {
-    const { tag, path, one, schema, input, badReference, deleteNote } = options;
+    const { tag, path, one, schema, input, badReference, deleteNote, listQuery } = options;
     const resource = path.split('/').pop();   // '/api/medicines' -> 'medicines'
     const can = (action: string) => allowed(`${resource}:${action}` as Permission);
     const denied = response('Access denied (your role does not have this permission)');
@@ -59,13 +77,13 @@ function crud(options: {
         [path]: {
             get: {
                 tags: [tag],
-                summary: `List ${one}s (paginated)`,
-                description: can('read'),
+                summary: `List ${one}s (paginated, with search, filters and sorting)`,
+                description: can('read') + ' All query parameters are optional and can be combined.',
                 security: loggedIn,
-                parameters: pageParams,
+                parameters: listQuery,
                 responses: {
                     200: response(`One page of ${one}s`, `${schema}Page`),
-                    400: response('Invalid page or limit'),
+                    400: response('Invalid page, limit, search, filter or sort value'),
                     401: response('Please log in'),
                     403: denied,
                 },
@@ -175,7 +193,7 @@ export const swaggerDocument = {
     },
     servers: [{ url: 'http://localhost:3000' }],
     tags: [
-        { name: 'Auth', description: 'Register, login, current user, logout' },
+        { name: 'Auth', description: 'Register, login, refresh, current user, logout' },
         { name: 'Users', description: 'User accounts' },
         { name: 'Categories' },
         { name: 'Medicines' },
@@ -201,13 +219,27 @@ export const swaggerDocument = {
         '/api/auth/login': {
             post: {
                 tags: ['Auth'],
-                summary: 'Log in (sets the session cookie)',
-                description: 'On success, an HttpOnly cookie named `session` holds the JWT. It expires after JWT_EXPIRES_IN.',
+                summary: 'Log in (sets the session and refresh cookies)',
+                description: 'On success, two HttpOnly cookies are set: `session` holds the JWT access token (expires after JWT_EXPIRES_IN), ' +
+                    'and `refresh` holds the refresh token (expires after REFRESH_TOKEN_EXPIRES_DAYS, only sent to /api/auth).',
                 requestBody: { required: true, ...json('LoginInput') },
                 responses: {
                     200: response('Logged in', 'UserResult'),
                     400: response('Validation failed'),
                     401: response('Invalid email or password'),
+                },
+            },
+        },
+        '/api/auth/refresh': {
+            post: {
+                tags: ['Auth'],
+                summary: 'Get a new access token (uses the refresh cookie)',
+                description: 'Call this when a request answers 401 because the `session` cookie expired. ' +
+                    'It reads the `refresh` cookie, sets a new `session` cookie and a new `refresh` cookie (the old one stops working). ' +
+                    'Using an old refresh token again ends all sessions of that user.',
+                responses: {
+                    200: response('New cookies set; returns the user', 'UserResult'),
+                    401: response('No refresh cookie, or it is expired, used or revoked: log in again'),
                 },
             },
         },
@@ -225,7 +257,7 @@ export const swaggerDocument = {
         '/api/auth/logout': {
             post: {
                 tags: ['Auth'],
-                summary: 'Log out (clears the session cookie)',
+                summary: 'Log out (revokes the refresh token and clears both cookies)',
                 responses: { 200: response('Logged out', 'Message') },
             },
         },
@@ -234,12 +266,15 @@ export const swaggerDocument = {
         '/api/users': {
             get: {
                 tags: ['Users'],
-                summary: 'List users (paginated)',
-                description: allowed('users:read'),
+                summary: 'List users (paginated, with search, filters and sorting)',
+                description: allowed('users:read') + ' All query parameters are optional and can be combined.',
                 security: loggedIn,
-                parameters: pageParams,
+                parameters: listParams('name and email',
+                    [query('role', 'Only users with this role', { type: 'string', enum: ['ADMIN', 'MANAGER', 'PHARMACIST', 'CASHIER', 'CUSTOMER'] })],
+                    ['id', 'name', 'email', 'role']),
                 responses: {
                     200: response('One page of users', 'UserPage'),
+                    400: response('Invalid page, limit, search, filter or sort value'),
                     401: response('Please log in'),
                     403: response('Access denied (your role does not have this permission)'),
                 },
@@ -267,32 +302,65 @@ export const swaggerDocument = {
             tag: 'Categories', path: '/api/categories', one: 'category',
             schema: 'Category', input: 'CategoryInput',
             deleteNote: 'Medicines in this category are kept; their category_id becomes null.',
+            listQuery: listParams('category_name',
+                [yesNo('has_medicines', 'true: only categories that have medicines. false: only empty ones')],
+                ['category_id', 'category_name']),
         }),
         ...crud({
             tag: 'Medicines', path: '/api/medicines', one: 'medicine',
             schema: 'Medicine', input: 'MedicineInput',
             badReference: 'the category_id does not exist',
             deleteNote: 'Fails with 409 if the medicine has orders.',
+            listQuery: listParams('medicine_name', [
+                idQuery('category_id', 'Only medicines in this category'),
+                numberQuery('min_price', 'Price at least this much'),
+                numberQuery('max_price', 'Price at most this much'),
+                yesNo('in_stock', 'true: stock above 0. false: out of stock'),
+                dateQuery('expires_before', 'Expiry date on or before this day'),
+                dateQuery('expires_after', 'Expiry date on or after this day'),
+            ], ['medicine_id', 'medicine_name', 'price', 'stock', 'expiry_date']),
         }),
         ...crud({
             tag: 'Suppliers', path: '/api/suppliers', one: 'supplier',
             schema: 'Supplier', input: 'SupplierInput',
             deleteNote: "The supplier's links to medicines are removed too.",
+            listQuery: listParams('supplier_name and phone',
+                [idQuery('medicine_id', 'Only suppliers that provide this medicine')],
+                ['supplier_id', 'supplier_name']),
         }),
         ...crud({
             tag: 'Customers', path: '/api/customers', one: 'customer',
             schema: 'Customer', input: 'CustomerInput',
             deleteNote: "The customer's orders are kept; their customer_id becomes null.",
+            listQuery: listParams('full_name, phone and email', [
+                query('city', 'Only customers in this city (upper or lower case)', { type: 'string' }),
+                yesNo('has_email', 'true: has an email. false: no email'),
+                yesNo('has_account', 'true: linked to a login account. false: not linked'),
+            ], ['customer_id', 'full_name', 'city']),
         }),
         ...crud({
             tag: 'Employees', path: '/api/employees', one: 'employee',
             schema: 'Employee', input: 'EmployeeInput',
             deleteNote: 'Fails with 409 if the employee has orders.',
+            listQuery: listParams('full_name', [
+                query('role', 'Only employees with this job', { type: 'string', enum: ['Pharmacist', 'Cashier', 'Manager'] }),
+                numberQuery('min_salary', 'Salary at least this much'),
+                numberQuery('max_salary', 'Salary at most this much'),
+            ], ['employee_id', 'full_name', 'role', 'salary']),
         }),
         ...crud({
             tag: 'Orders', path: '/api/orders', one: 'order',
             schema: 'Order', input: 'OrderInput',
             badReference: 'the customer_id, medicine_id or employee_id does not exist',
+            listQuery: listParams('the medicine name and the customer name', [
+                idQuery('customer_id', 'Only orders of this customer'),
+                idQuery('medicine_id', 'Only orders of this medicine'),
+                idQuery('employee_id', 'Only orders handled by this employee'),
+                dateQuery('from_date', 'Order date on or after this day'),
+                dateQuery('to_date', 'Order date on or before this day'),
+                query('min_quantity', 'Quantity at least this much', { type: 'integer', minimum: 1 }),
+                query('max_quantity', 'Quantity at most this much', { type: 'integer', minimum: 1 }),
+            ], ['order_id', 'order_date', 'quantity']),
         }),
     },
     components: {

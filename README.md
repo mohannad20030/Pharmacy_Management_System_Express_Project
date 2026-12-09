@@ -26,9 +26,11 @@ The database design comes from our earlier SQL project (Pharmacy Management Syst
 ## ✨ Features
 
 - 🔐 **Authentication**: register, login, logout and current user, with hashed passwords (argon2) and JWT in an HttpOnly cookie
+- 🔄 **Refresh tokens**: stay logged in without typing the password again every 15 minutes, with token rotation and revocation on logout
 - 👥 **Role-Based Access Control**: 5 roles, 25 permissions, one `authorize()` middleware
 - 📦 **Full CRUD** for 6 entities, all under `/api/...`
 - 📄 **Pagination** on every "get all" endpoint (`?page=&limit=`)
+- 🔎 **Search, filtering and sorting** on every "get all" endpoint (`?search=&sort=&order=` plus filters per table)
 - ✅ **Validation** of bodies, route parameters and query parameters with **Zod**
 - ⚠️ **Central error handling** with one consistent JSON error format
 - 📚 **Swagger documentation** at `/api-docs`, with "Try it out" for every endpoint
@@ -72,7 +74,9 @@ Pharmacy_DB_Backend/
 │   ├── authenticate.ts       # checks the JWT cookie
 │   ├── authorize.ts          # checks the role's permissions
 │   └── error_handler.ts      # central error handling
-├── 🛣️ routes/                # one file per resource (auth, users, medicines, ...)
+├── 🛣️ routes/                # the URLs + middleware of each resource → which controller handles them
+├── 🎮 controllers/           # reads the request (Zod), calls the service, sends the response
+├── 🧠 services/              # the database work (SQL) for each resource
 ├── 📚 docs/
 │   └── swagger.ts            # OpenAPI description for /api-docs
 ├── 📮 postman/               # Postman collection (sample requests with tests)
@@ -82,6 +86,16 @@ Pharmacy_DB_Backend/
 ├── 🔒 .env.example
 └── 📦 package.json
 ```
+
+### 🔀 How a request flows
+```
+request → routes/      → authenticate → authorize('medicines:read')
+        → controllers/ → validates req.query / req.params / req.body with Zod
+        → services/    → runs the SQL with $1, $2... placeholders
+        → controllers/ → res.json({ success, data, pagination })
+errors at any step → middleware/error_handler.ts → one JSON error format
+```
+Each layer has one job: **routes** decide *who* can call *what*, **controllers** handle HTTP, **services** handle the database.
 
 ---
 
@@ -109,6 +123,7 @@ Then open `.env` and set your own `JWT_SECRET` (a long random string):
 DATABASE_URL=postgres://mohannad:12wqasxz@localhost:5433/pharmacy_db
 JWT_SECRET=replace-with-a-long-random-string
 JWT_EXPIRES_IN=15m
+REFRESH_TOKEN_EXPIRES_DAYS=7
 ```
 
 💡 Generate a secret with:
@@ -129,10 +144,10 @@ docker compose up -d
 ```
 
 On the first start, Docker creates the `pharmacy_db` database and runs:
-1. `database/Schema.sql`: creates the 8 tables
+1. `database/Schema.sql`: creates the 9 tables
 2. `database/Data.sql`: inserts the sample data
 
-✅ Check that it worked (you should see 8 tables):
+✅ Check that it worked (you should see 9 tables):
 ```bash
 docker compose exec db psql -U mohannad -d pharmacy_db -c "\dt"
 ```
@@ -141,6 +156,7 @@ docker compose exec db psql -U mohannad -d pharmacy_db -c "\dt"
 | Table | Description |
 |---|---|
 | `users` | login accounts (name, email, hashed password, role) |
+| `refresh_tokens` | refresh tokens (only their hash), with expiry and revoked date |
 | `categories` | medicine categories |
 | `medicines` | medicines with price, stock, expiry date and category |
 | `suppliers` | medicine suppliers |
@@ -195,14 +211,15 @@ Base URL: `http://localhost:3000`
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
 | `POST` | `/api/auth/register` | create an account | 🌍 public |
-| `POST` | `/api/auth/login` | log in (sets the `session` cookie) | 🌍 public |
+| `POST` | `/api/auth/login` | log in (sets the `session` and `refresh` cookies) | 🌍 public |
+| `POST` | `/api/auth/refresh` | get a new `session` cookie using the `refresh` cookie | 🍪 refresh cookie |
 | `GET` | `/api/auth/me` | get the logged-in user | 🔒 logged in |
-| `POST` | `/api/auth/logout` | log out (clears the cookie) | 🌍 public |
+| `POST` | `/api/auth/logout` | log out (revokes the refresh token, clears both cookies) | 🌍 public |
 
 ### 👤 Users
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
-| `GET` | `/api/users` | list users (paginated) | ADMIN |
+| `GET` | `/api/users` | list users (paginated, with search, filters and sorting) | ADMIN |
 | `GET` | `/api/users/:id` | get one user | the user themself, or ADMIN |
 
 ### 📦 Resources
@@ -210,7 +227,7 @@ Each resource has the same 5 endpoints:
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/<resource>?page=1&limit=10` | list (paginated) |
+| `GET` | `/api/<resource>?page=1&limit=10` | list (paginated, with search, filters and sorting) |
 | `GET` | `/api/<resource>/:id` | get one |
 | `POST` | `/api/<resource>` | create |
 | `PUT` | `/api/<resource>/:id` | update (send all fields) |
@@ -225,7 +242,7 @@ Each resource has the same 5 endpoints:
 | 👩‍⚕️ Employees | `/api/employees` | `full_name`, `role`?, `salary` |
 | 🧾 Orders | `/api/orders` | `customer_id`?, `medicine_id`, `employee_id`, `quantity`, `order_date` |
 
-`?` = optional. **36 endpoints in total.**
+`?` = optional. **37 endpoints in total.**
 
 ### 📝 Example
 ```http
@@ -276,7 +293,14 @@ Content-Type: application/json
 
 5. 👥 **Permissions**: the `authorize('permission')` middleware then checks the user's role (see below). Not allowed → `403`.
 
-6. 🚪 **Logout**: `POST /api/auth/logout` clears the cookie.
+6. 🔄 **Refresh tokens**: login also sets a second HttpOnly cookie, `refresh`, which lasts `REFRESH_TOKEN_EXPIRES_DAYS` (7 days by default) and is only sent to `/api/auth/...`. Its only job is getting a new access token:
+   - when a request answers `401` because the `session` cookie expired, call `POST /api/auth/refresh`
+   - the server checks the token in the `refresh_tokens` table and sets a **new** `session` cookie and a **new** `refresh` cookie (**rotation**: the old one stops working)
+   - only a **SHA-256 hash** of the token is stored, so a leaked database can't be used to log in
+   - if an **already-used** refresh token is sent again (it may have been stolen), all of that user's sessions are ended
+   - result: users stay logged in while they use the app, and a stolen `session` cookie still only works for 15 minutes
+
+7. 🚪 **Logout**: `POST /api/auth/logout` **revokes** the refresh token in the database (so it can't create new sessions) and clears both cookies.
 
 ---
 
@@ -338,12 +362,51 @@ GET /api/medicines?page=2&limit=3
 
 ---
 
+## 🔎 Search, filtering and sorting
+
+Every "get all" endpoint accepts these **optional** query parameters, on top of `page` and `limit`. They can all be combined.
+
+| Query | What it does | Example |
+|---|---|---|
+| `search` | finds rows that contain this text (part of a word, upper or lower case) | `?search=pan` |
+| filters | only rows that match exact conditions (see the table below) | `?category_id=1&in_stock=true` |
+| `sort` | the column to sort by (only the columns listed below) | `?sort=price` |
+| `order` | `asc` (default) or `desc` | `?order=desc` |
+
+Without `sort`, results are sorted by id, as before.
+
+| Endpoint | `search` looks in | Filters | `sort` columns |
+|---|---|---|---|
+| `/api/users` | name, email | `role` | `id`, `name`, `email`, `role` |
+| `/api/categories` | category_name | `has_medicines` (true/false) | `category_id`, `category_name` |
+| `/api/medicines` | medicine_name | `category_id`, `min_price`, `max_price`, `in_stock` (true/false), `expires_before`, `expires_after` | `medicine_id`, `medicine_name`, `price`, `stock`, `expiry_date` |
+| `/api/suppliers` | supplier_name, phone | `medicine_id` (suppliers of this medicine) | `supplier_id`, `supplier_name` |
+| `/api/customers` | full_name, phone, email | `city`, `has_email` (true/false), `has_account` (true/false) | `customer_id`, `full_name`, `city` |
+| `/api/employees` | full_name | `role`, `min_salary`, `max_salary` | `employee_id`, `full_name`, `role`, `salary` |
+| `/api/orders` | medicine name, customer name | `customer_id`, `medicine_id`, `employee_id`, `from_date`, `to_date`, `min_quantity`, `max_quantity` | `order_id`, `order_date`, `quantity` |
+
+```http
+GET /api/medicines?search=pan&category_id=1&in_stock=true&sort=price&order=desc&page=1&limit=5
+```
+`pagination.total` and `totalPages` count only the rows that match.
+
+🛡️ **How it stays safe**
+- Every value (search text, ids, prices, dates) is sent to PostgreSQL through `$1, $2...` placeholders, never pasted into the SQL.
+- Column names can't use placeholders, so `sort` only accepts the columns in the list (`z.enum`). Anything else gets `400`.
+- Every query parameter is validated with Zod (`xxxQuerySchema` in `dto/`):
+```json
+{ "success": false, "error": { "message": "Validation failed",
+  "details": [ { "field": "sort", "message": "sort must be one of: medicine_id, medicine_name, price, stock, expiry_date" } ] } }
+```
+
+---
+
 ## ✅ Validation
 
 All incoming data is validated with **Zod** (`dto/` folder) **before** touching the database:
 - 📥 **request bodies**: required fields, data types, formats (email, `YYYY-MM-DD` dates), min/max lengths and values
 - 🔢 **route parameters**: `:id` must be a whole number greater than 0
-- 🔎 **query parameters**: `page` and `limit`
+- 🔎 **query parameters**: `page`, `limit`, `search`, every filter and `sort` / `order`
 
 Invalid data returns `400` with a list of the fields that failed:
 ```json
@@ -386,7 +449,7 @@ Database errors are translated automatically, for example:
 ## 🧪 Testing
 
 ### 📮 Postman collection
-The file `postman/Pharmacy_API.postman_collection.json` has **27 sample requests with 34 automatic checks**: auth and access checks, then get all / create / delete for every table.
+The file `postman/Pharmacy_API.postman_collection.json` has **29 sample requests with 37 automatic checks**: auth and access checks, then get all / create / delete for every table.
 
 1. Start the database and the server:
    ```bash

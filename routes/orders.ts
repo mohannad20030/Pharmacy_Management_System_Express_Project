@@ -1,96 +1,17 @@
 import { Router } from 'express';
-import { db } from '../config/database';
 import { authenticate } from '../middleware/authenticate';
 import { authorize } from '../middleware/authorize';
-import { AppError } from '../middleware/error_handler';
-import { idParamSchema, paginationSchema } from '../dto/common_request';
-import { orderSchema } from '../dto/order_request';
+import * as orderController from '../controllers/order_controller';
+
+// Only the URLs, who may use them (middleware), and which controller handles them.
+// The request/response code is in controllers/order_controller.ts, the SQL in services/order_service.ts
 
 const router = Router();
 
-// GET /api/orders?page=1&limit=10
-router.get('/', authenticate, authorize('orders:read'), async (req, res) => {
-    const { page, limit } = paginationSchema.parse(req.query);
-    const offset = (page - 1) * limit; //skips
-
-    const result = await db.query(
-        'SELECT * FROM orders ORDER BY order_id LIMIT $1 OFFSET $2',
-        [limit, offset],
-    );
-    const count = await db.query('SELECT COUNT(*)::int AS total FROM orders'); //::int turn the result into a normal number
-    const total = count.rows[0].total;
-
-    res.json({
-        success: true,
-        data: result.rows,
-        pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
-    });
-});
-
-// GET /api/orders/:id
-router.get('/:id', authenticate, authorize('orders:read'), async (req, res) => {
-    const { id } = idParamSchema.parse(req.params);
-
-    const result = await db.query(
-        'SELECT * FROM orders WHERE order_id = $1',
-        [id],
-    );
-    if (!result.rows[0]) {
-        throw new AppError(404, 'Order not found');
-    }
-
-    res.json({ success: true, data: result.rows[0] });
-});
-
-// POST /api/orders
-router.post('/', authenticate, authorize('orders:create'), async (req, res) => {
-    const { customer_id, medicine_id, employee_id, quantity, order_date } = orderSchema.parse(req.body ?? {});
-
-    // a customer, medicine or employee id that doesn't exist becomes 400 (error handler)
-    const result = await db.query(
-        `INSERT INTO orders (customer_id, medicine_id, employee_id, quantity, order_date)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING order_id, customer_id, medicine_id, employee_id, quantity, order_date`,
-        [customer_id ?? null, medicine_id, employee_id, quantity, order_date],
-    );
-
-    res.status(201).json({ success: true, message: 'Order created.', data: result.rows[0] });
-});
-
-// PUT /api/orders/:id
-router.put('/:id', authenticate, authorize('orders:update'), async (req, res) => {
-    const { id } = idParamSchema.parse(req.params);
-    const { customer_id, medicine_id, employee_id, quantity, order_date } = orderSchema.parse(req.body ?? {});
-
-    const result = await db.query(
-        `UPDATE orders
-         SET customer_id = $1, medicine_id = $2, employee_id = $3, quantity = $4, order_date = $5
-         WHERE order_id = $6
-         RETURNING order_id, customer_id, medicine_id, employee_id, quantity, order_date`,
-        [customer_id ?? null, medicine_id, employee_id, quantity, order_date, id],
-    );
-    if (!result.rows[0]) {
-        throw new AppError(404, 'Order not found');
-    }
-
-    res.json({ success: true, message: 'Order updated.', data: result.rows[0] });
-});
-
-// DELETE /api/orders/:id
-router.delete('/:id', authenticate, authorize('orders:delete'), async (req, res) => {
-    const { id } = idParamSchema.parse(req.params);
-
-    const result = await db.query(
-        'DELETE FROM orders WHERE order_id = $1 RETURNING order_id',
-        [id],
-    );
-
-    if (!result.rows[0]) {
-        throw new AppError(404, 'Order not found');
-    }
-
-    res.json({ success: true, message: 'Order deleted.' });
-});
+router.get('/', authenticate, authorize('orders:read'), orderController.getAll);           // GET    /api/orders?page=&limit=&search=&sort=&order=
+router.get('/:id', authenticate, authorize('orders:read'), orderController.getOne);        // GET    /api/orders/:id
+router.post('/', authenticate, authorize('orders:create'), orderController.create);        // POST   /api/orders
+router.put('/:id', authenticate, authorize('orders:update'), orderController.update);      // PUT    /api/orders/:id
+router.delete('/:id', authenticate, authorize('orders:delete'), orderController.remove);   // DELETE /api/orders/:id
 
 export default router;
-

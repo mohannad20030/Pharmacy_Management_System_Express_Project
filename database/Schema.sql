@@ -1,5 +1,5 @@
 --For Testing and running again :)
-DROP TABLE IF EXISTS users, orders, employees, customers,
+DROP TABLE IF EXISTS refresh_tokens, users, orders, employees, customers,
                      medicine_suppliers, suppliers,
                      medicines, categories CASCADE;
 
@@ -11,6 +11,17 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'CUSTOMER'
                   CHECK (role IN ('ADMIN', 'MANAGER', 'PHARMACIST', 'CASHIER', 'CUSTOMER'))
+);
+
+-- Refresh tokens: let a user get a new access token without logging in again.
+-- Only a hash of the token is stored. revoked_at is set when the token is used, or on logout.
+CREATE TABLE refresh_tokens (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT        NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE categories (
